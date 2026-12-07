@@ -28,6 +28,14 @@
                 </button>
             @endif
 
+            @if ($count->isDraft() && auth()->user()->canWrite('inventaires'))
+                <button wire:click="supprimer"
+                        wire:confirm="{{ __('Supprimer définitivement ce brouillon d’inventaire ?') }}"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-900/30">
+                    <x-icon name="trash" class="h-4 w-4" /> {{ __('Supprimer le brouillon') }}
+                </button>
+            @endif
+
             <x-back-button :href="route('inventaires.index')">{{ __('Retour') }}</x-back-button>
         </div>
     </div>

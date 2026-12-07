@@ -14,10 +14,15 @@
         </div>
 
         @can('create', App\Models\Product::class)
+            <div class="flex flex-wrap gap-2">
+            <a href="{{ route('produits.import') }}" wire:navigate class="btn-secondaire">
+                <x-icon name="file-spreadsheet" class="h-4 w-4" /> {{ __('Importer / Excel') }}
+            </a>
             <a href="{{ route('produits.create') }}" wire:navigate
                class="btn-primaire">
                 <x-icon name="plus" class="h-4 w-4" /> {{ __('Nouveau produit') }}
             </a>
+            </div>
         @endcan
     </div>
 
@@ -42,6 +47,14 @@
                 @endforeach
             </select>
 
+            <select wire:model.live="fournisseur"
+                    class="champ">
+                <option value="">{{ __('Tous les fournisseurs') }}</option>
+                @foreach ($fournisseurs as $f)
+                    <option value="{{ $f->id }}">{{ $f->name }}</option>
+                @endforeach
+            </select>
+
             <select wire:model.live="statut"
                     class="champ">
                 <option value="tous">{{ __('Tous les actifs') }}</option>
@@ -52,7 +65,7 @@
                 <option value="inactif">{{ __('Désactivés') }}</option>
             </select>
 
-            @if ($recherche || $categorie || $statut !== 'tous')
+            @if ($recherche || $categorie || $fournisseur || $statut !== 'tous')
                 <button wire:click="reinitialiser"
                         class="btn-secondaire">
                     {{ __('Réinitialiser') }}

@@ -83,6 +83,7 @@
                         <x-table.th align="right" filter="ecart" filter-type="number">{{ __('Écart valorisé') }}</x-table.th>
                         <x-table.th filter="auteur">{{ __('Par') }}</x-table.th>
                         <x-table.th filter="statut" filter-type="select" :options="collect(App\Enums\DocumentStatus::cases())->mapWithKeys(fn ($s) => [$s->value => $s->label()])->all()">{{ __('Statut') }}</x-table.th>
+                        <th class="w-12"></th>
                     </tr>
                 </thead>
 
@@ -127,10 +128,20 @@
                                     {{ $inventaire->status->label() }}
                                 </span>
                             </td>
+                            <td class="px-2 py-3 text-right">
+                                @if ($inventaire->isDraft() && $peutLancer)
+                                    <button wire:click.stop="supprimer({{ $inventaire->id }})" onclick="event.stopPropagation()"
+                                            title="{{ __('Supprimer le brouillon') }}"
+                                            wire:confirm="{{ __('Supprimer définitivement le brouillon :ref ?', ['ref' => $inventaire->reference]) }}"
+                                            class="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30">
+                                        <x-icon name="trash" class="h-4 w-4" />
+                                    </button>
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-16 text-center text-sm text-slate-500 dark:text-slate-400">
+                            <td colspan="8" class="px-4 py-16 text-center text-sm text-slate-500 dark:text-slate-400">
                                 <x-empty-state illustration="inventaires" :message="__('Aucun inventaire réalisé.')" />
                             </td>
                         </tr>
