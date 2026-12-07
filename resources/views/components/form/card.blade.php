@@ -1,4 +1,4 @@
-@props(['title' => null, 'description' => null, 'icon' => null])
+@props(['title' => null, 'description' => null, 'icon' => null, 'remplir' => false])
 
 {{-- Section de formulaire : en-tête (icône, titre, aide) séparé du contenu. --}}
 <section {{ $attributes->merge(['class' => 'rounded-2xl border border-slate-200/70 bg-white shadow-doux dark:border-slate-800 dark:bg-slate-900']) }}>
@@ -18,7 +18,8 @@
         </header>
     @endif
 
-    <div class="px-5 py-5 sm:px-6">
+    {{-- remplir : le contenu occupe toute la hauteur (cartes côte à côte, boutons alignés en bas). --}}
+    <div @class(['px-5 py-5 sm:px-6', 'flex flex-1 flex-col' => $remplir])>
         {{ $slot }}
     </div>
 </section>

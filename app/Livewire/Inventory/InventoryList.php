@@ -89,22 +89,48 @@ class InventoryList extends Component
         return $this->redirectRoute('inventaires.show', ['count' => $inventaire], navigate: true);
     }
 
+    /** Brouillon dont la suppression attend confirmation (fenêtre ouverte). */
+    public ?int $aSupprimer = null;
+
+    public function demanderSuppression(int $id): void
+    {
+        $this->brouillonSupprimable($id);
+        $this->aSupprimer = $id;
+    }
+
+    public function annulerSuppression(): void
+    {
+        $this->aSupprimer = null;
+    }
+
     /**
-     * Supprime un brouillon. Un brouillon n'a touché à aucun stock : le
-     * retirer n'efface aucune trace comptable. Un inventaire validé, lui,
+     * Supprime le brouillon confirmé. Un brouillon n'a touché à aucun stock :
+     * le retirer n'efface aucune trace comptable. Un inventaire validé, lui,
      * a ajusté le stock et reste au registre.
      */
-    public function supprimer(int $id): void
+    public function supprimer(): void
+    {
+        if ($this->aSupprimer === null) {
+            return;
+        }
+
+        $inventaire = $this->brouillonSupprimable($this->aSupprimer);
+        $this->aSupprimer = null;
+
+        AuditLog::record('inventaire.supprime', auth()->user(), $inventaire, ['reference' => $inventaire->reference]);
+        $inventaire->delete();
+
+        $this->toastSucces(__('Brouillon :ref supprimé.', ['ref' => $inventaire->reference]));
+    }
+
+    private function brouillonSupprimable(int $id): InventoryCount
     {
         abort_unless(auth()->user()->canWrite('inventaires'), 403);
 
         $inventaire = InventoryCount::findOrFail($id);
         abort_unless($inventaire->isDraft(), 403);
 
-        AuditLog::record('inventaire.supprime', auth()->user(), $inventaire, ['reference' => $inventaire->reference]);
-        $inventaire->delete();
-
-        $this->toastSucces(__('Brouillon :ref supprimé.', ['ref' => $inventaire->reference]));
+        return $inventaire;
     }
 
     /** Filtres par colonne (entonnoir des en-têtes). */
@@ -132,6 +158,9 @@ class InventoryList extends Component
                 ->latest('id')
                 ->paginate(20),
             'categories' => Category::enArbre(Category::query()->active()->get(['id', 'name', 'parent_id'])),
+            'enSuppression' => $this->aSupprimer
+                ? InventoryCount::query()->withCount(['lines', 'lines as comptees_count' => fn ($q) => $q->whereNotNull('counted_quantity')])->find($this->aSupprimer)
+                : null,
         ]);
     }
 }

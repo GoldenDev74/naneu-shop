@@ -39,9 +39,12 @@ class ProductImport extends Component
 
     public bool $bloque = false;
 
-    public ?string $message = null;
+    public ?string $erreurFichier = null;
 
     public bool $seulementProblemes = false;
+
+    /** Fenêtre de confirmation ouverte. */
+    public bool $confirmation = false;
 
     /** @var array{updated: int, created: int, entries: list<array{id: int, reference: string, supplier: ?string}>}|null */
     public ?array $resultat = null;
@@ -67,20 +70,34 @@ class ProductImport extends Component
 
     public function updatedFichier(): void
     {
-        $this->reset(['apercu', 'compteurs', 'lignesStock', 'bloque', 'message', 'resultat']);
+        $this->reset(['apercu', 'compteurs', 'lignesStock', 'bloque', 'erreurFichier', 'resultat', 'confirmation']);
     }
 
     public function analyser(CatalogueAnalyzer $analyseur): void
     {
         $this->validate();
-        $this->reset(['message', 'resultat']);
+        $this->reset(['erreurFichier', 'resultat']);
 
         $this->montrer($this->analyse($analyseur));
+    }
+
+    public function demanderConfirmation(): void
+    {
+        if ($this->apercu !== null && ! $this->bloque) {
+            $this->confirmation = true;
+        }
+    }
+
+    public function annulerConfirmation(): void
+    {
+        $this->confirmation = false;
     }
 
     public function confirmer(CatalogueAnalyzer $analyseur, CatalogueImporter $importeur): void
     {
         abort_unless(auth()->user()->canWrite('produits'), 403);
+
+        $this->confirmation = false;
 
         if (! $this->fichier) {
             return;
@@ -94,7 +111,7 @@ class ProductImport extends Component
         }
 
         if ($analyse->stockLines() !== [] && ! auth()->user()->canWrite('entrees')) {
-            $this->message = __('Votre compte ne peut pas créer d\'entrées de stock : videz la colonne Quantité reçue ou demandez à la gérance.');
+            $this->erreurFichier = __('Votre compte ne peut pas créer d\'entrées de stock : videz la colonne Quantité reçue ou demandez à la gérance.');
 
             return;
         }
@@ -138,7 +155,7 @@ class ProductImport extends Component
 
     private function montrer(CatalogueAnalysis $analyse): void
     {
-        $this->message = $analyse->fileError;
+        $this->erreurFichier = $analyse->fileError;
         $this->bloque = $analyse->hasErrors();
         $this->compteurs = $analyse->counts();
         $this->lignesStock = count($analyse->stockLines());

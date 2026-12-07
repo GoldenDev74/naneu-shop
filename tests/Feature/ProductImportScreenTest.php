@@ -80,7 +80,7 @@ class ProductImportScreenTest extends TestCase
             ->assertHasNoErrors()
             ->assertSee(__('Mis à jour'))
             ->assertSee('Riz jasmin')
-            ->assertSee(__('Confirmer l\'import'));
+            ->assertSee(__('Confirmer l’import'));
 
         $this->assertSame(0, $this->riz->fresh()->last_purchase_price);
     }
@@ -91,7 +91,7 @@ class ProductImportScreenTest extends TestCase
             ->set('fichier', $this->fichier(fn (Worksheet $f) => $f->fromArray([750, 'Fournisseur fantôme'], null, 'F3')))
             ->call('analyser')
             ->assertSee('Fournisseur « Fournisseur fantôme » inconnu.')
-            ->assertDontSee(__('Confirmer l\'import'))
+            ->assertDontSee(__('Confirmer l’import'))
             ->call('confirmer');
 
         $this->assertSame(0, $this->riz->fresh()->last_purchase_price);
@@ -108,6 +108,21 @@ class ProductImportScreenTest extends TestCase
         $composant->assertSee($bon->reference)->assertSeeHtml(route('entrees.show', $bon));
         $this->assertSame(750, $this->riz->fresh()->last_purchase_price);
         $this->assertEquals(20, $this->riz->fresh()->quantity_on_hand);
+    }
+
+    public function test_la_confirmation_passe_par_une_fenetre(): void
+    {
+        Livewire::actingAs($this->gerante)->test(ProductImport::class)
+            ->set('fichier', $this->fichier(fn (Worksheet $f) => $this->avecStock($f)))
+            ->call('analyser')
+            ->assertDontSee(__('Enregistrer dans le catalogue ?'))
+            ->call('demanderConfirmation')
+            ->assertSee(__('Enregistrer dans le catalogue ?'))
+            ->assertSee('Les quantités de 2 ligne(s) seront AJOUTÉES au stock')
+            ->call('annulerConfirmation')
+            ->assertDontSee(__('Enregistrer dans le catalogue ?'));
+
+        $this->assertSame(0, StockEntry::count());
     }
 
     public function test_avertit_que_les_quantites_ajoutent_du_stock(): void

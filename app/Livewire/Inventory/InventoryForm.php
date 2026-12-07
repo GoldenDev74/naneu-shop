@@ -48,7 +48,22 @@ class InventoryForm extends Component
         $this->count = $count->load('category');
     }
 
-    /** Supprime ce brouillon (voir InventoryList::supprimer). */
+    public bool $confirmationSuppression = false;
+
+    public function demanderSuppression(): void
+    {
+        abort_unless(auth()->user()->canWrite('inventaires'), 403);
+        abort_unless($this->count->isDraft(), 403);
+
+        $this->confirmationSuppression = true;
+    }
+
+    public function annulerSuppression(): void
+    {
+        $this->confirmationSuppression = false;
+    }
+
+    /** Supprime ce brouillon, après confirmation (voir InventoryList::supprimer). */
     public function supprimer()
     {
         abort_unless(auth()->user()->canWrite('inventaires'), 403);
