@@ -45,30 +45,56 @@
         </div>
     @else
 
-        {{-- ============ ÉTAPE 1 : FICHIER ============ --}}
-        <x-form.card icon="upload" :title="__('1. Le fichier')"
-                     :description="__('Partez toujours du dernier modèle : il contient vos produits et vos fournisseurs à jour.')">
-            <div class="flex flex-wrap items-end gap-3">
-                <a href="{{ route('produits.modele') }}" class="btn-secondaire">
-                    <x-icon name="download" class="h-4 w-4" /> {{ __('Télécharger le modèle') }}
+        {{-- ============ ÉTAPES 1 ET 2 : MODÈLE PUIS FICHIER ============ --}}
+        <div class="grid gap-4 md:grid-cols-5">
+
+            <x-form.card icon="download" :title="__('1. Télécharger le modèle')" class="flex flex-col md:col-span-2" remplir
+                         :description="__('Vos produits et fournisseurs à jour. Remplissez les colonnes vertes.')">
+                <ul class="flex-1 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+                    <li class="flex gap-2"><x-icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-marque-600" /> {{ __('Prix d\'achat et fournisseur (liste de choix)') }}</li>
+                    <li class="flex gap-2"><x-icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-marque-600" /> {{ __('Périssable : Oui ou Non') }}</li>
+                    <li class="flex gap-2"><x-icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-marque-600" /> {{ __('Nouveau produit : une ligne en bas, Référence vide') }}</li>
+                </ul>
+                <a href="{{ route('produits.modele') }}" class="btn-secondaire mt-5 w-full justify-center">
+                    <x-icon name="file-spreadsheet" class="h-4 w-4" /> {{ __('Télécharger le modèle (.xlsx)') }}
                 </a>
+            </x-form.card>
 
-                <div class="min-w-[16rem] flex-1">
-                    <x-form.field :label="__('Fichier rempli (.xlsx)')" name="fichier" :hint="__('5 Mo maximum.')">
-                        <input type="file" wire:model="fichier" accept=".xlsx" class="champ-fichier">
-                    </x-form.field>
+            <x-form.card icon="upload" :title="__('2. Envoyer le fichier rempli')" class="flex flex-col md:col-span-3" remplir
+                         :description="__('Rien n\'est enregistré avant votre confirmation.')">
+                <label for="fichier-import"
+                       class="flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-7 text-center transition
+                              {{ $fichier ? 'border-marque-300 bg-marque-50/60 dark:border-marque-800 dark:bg-marque-900/20' : 'border-slate-300 bg-slate-50/70 hover:border-marque-400 hover:bg-marque-50/50 dark:border-slate-700 dark:bg-slate-800/40' }}">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-marque-600 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700">
+                        <x-icon name="file-spreadsheet" class="h-5 w-5" />
+                    </span>
+                    <span wire:loading.remove wire:target="fichier" class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                        {{ $fichier ? $fichier->getClientOriginalName() : __('Choisir le fichier Excel') }}
+                    </span>
+                    <span wire:loading wire:target="fichier" class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ __('Envoi du fichier…') }}</span>
+                    <span class="text-xs text-slate-500 dark:text-slate-400">
+                        {{ $fichier ? __('Cliquez pour choisir un autre fichier') : __('Format .xlsx, 5 Mo maximum') }}
+                    </span>
+                    <input id="fichier-import" type="file" wire:model="fichier" accept=".xlsx" class="sr-only">
+                </label>
+                @error('fichier')
+                    <p class="mt-2 text-sm text-rose-600 dark:text-rose-400">{{ $message }}</p>
+                @enderror
+
+                <div class="mt-4 flex justify-end">
+                    <button wire:click="analyser" wire:loading.class="pointer-events-none opacity-60" wire:target="fichier,analyser"
+                            @disabled(! $fichier) class="btn-primaire disabled:cursor-not-allowed disabled:opacity-50">
+                        <x-icon name="search" class="h-4 w-4" />
+                        <span wire:loading.remove wire:target="analyser">{{ __('Analyser le fichier') }}</span>
+                        <span wire:loading wire:target="analyser">{{ __('Analyse en cours…') }}</span>
+                    </button>
                 </div>
+            </x-form.card>
+        </div>
 
-                <button wire:click="analyser" wire:loading.attr="disabled" wire:target="fichier,analyser" class="btn-primaire">
-                    <x-icon name="search" class="h-4 w-4" /> {{ __('Analyser') }}
-                </button>
-            </div>
-            <p wire:loading wire:target="analyser" class="mt-2 text-sm text-slate-500">{{ __('Analyse en cours…') }}</p>
-        </x-form.card>
-
-        @if ($message)
+        @if ($erreurFichier)
             <div class="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-900/20 dark:text-rose-300">
-                {{ $message }}
+                {{ $erreurFichier }}
             </div>
         @endif
 
@@ -92,7 +118,7 @@
 
             <div class="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-doux dark:border-slate-800 dark:bg-slate-900">
                 <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-                    <h2 class="font-semibold text-slate-900 dark:text-white">{{ __('2. Aperçu') }} <span class="text-sm font-normal text-slate-500">— {{ __('rien n\'est encore enregistré') }}</span></h2>
+                    <h2 class="font-semibold text-slate-900 dark:text-white">{{ __('3. Aperçu') }} <span class="text-sm font-normal text-slate-500">— {{ __('rien n\'est encore enregistré') }}</span></h2>
                     <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                         <input type="checkbox" wire:model.live="seulementProblemes" class="rounded border-slate-300">
                         {{ __('Seulement les lignes à revoir') }}
@@ -141,18 +167,58 @@
                 </div>
             </div>
 
-            {{-- ============ ÉTAPE 3 : CONFIRMATION ============ --}}
-            <div class="flex flex-wrap items-center justify-end gap-3">
-                @if ($bloque)
-                    <p class="text-sm text-rose-700 dark:text-rose-300">{{ __('Corrigez les lignes en erreur dans Excel, puis renvoyez le fichier.') }}</p>
-                @else
-                    <button wire:click="confirmer" wire:loading.attr="disabled"
-                            wire:confirm="{{ __('Enregistrer ces changements dans le catalogue ?') }}"
-                            class="btn-primaire">
-                        <x-icon name="check" class="h-4 w-4" /> {{ __('Confirmer l\'import') }}
+            {{-- ============ ÉTAPE 4 : CONFIRMATION ============ --}}
+            <div class="barre-actions">
+                <p class="text-sm text-slate-600 dark:text-slate-300">
+                    @if ($bloque)
+                        <span class="font-medium text-rose-700 dark:text-rose-300">{{ __('Corrigez les lignes en erreur dans Excel, puis renvoyez le fichier.') }}</span>
+                    @else
+                        {{ $compteurs['maj'] ?? 0 }} {{ __('mise(s) à jour') }} · {{ $compteurs['nouveau'] ?? 0 }} {{ __('nouveau(x)') }} · {{ $compteurs['inchange'] ?? 0 }} {{ __('inchangé(s)') }}
+                    @endif
+                </p>
+                @unless ($bloque)
+                    <button wire:click="demanderConfirmation" class="btn-primaire">
+                        <x-icon name="check" class="h-4 w-4" /> {{ __('Confirmer l’import') }}
                     </button>
-                @endif
+                @endunless
             </div>
+
+            @if ($confirmation)
+                <x-popup close="annulerConfirmation" :titre="__('Confirmer l’import')" largeur="max-w-md">
+                    <x-slot:entete>
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-marque-50 text-marque-700 ring-1 ring-inset ring-marque-100 dark:bg-marque-900/40 dark:text-marque-300 dark:ring-marque-800/60">
+                                <x-icon name="file-spreadsheet" class="h-5 w-5" />
+                            </span>
+                            <h2 class="font-display text-base font-bold text-slate-900 dark:text-white">{{ __('Enregistrer dans le catalogue ?') }}</h2>
+                        </div>
+                    </x-slot:entete>
+
+                    <dl class="grid grid-cols-3 gap-3 text-center text-sm">
+                        @foreach (['maj' => 'Mises à jour', 'nouveau' => 'Nouveaux', 'inchange' => 'Inchangés'] as $cle => $libelle)
+                            <div class="rounded-xl bg-slate-50 px-2 py-2 dark:bg-slate-800/60">
+                                <dt class="text-xs text-slate-500 dark:text-slate-400">{{ __($libelle) }}</dt>
+                                <dd class="text-lg font-bold tabular-nums text-slate-900 dark:text-white">{{ $compteurs[$cle] ?? 0 }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+
+                    @if ($lignesStock > 0)
+                        <p class="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
+                            {{ __('Les quantités de :n ligne(s) seront AJOUTÉES au stock (un bon d’entrée par fournisseur).', ['n' => $lignesStock]) }}
+                        </p>
+                    @endif
+
+                    <x-slot:pied>
+                        <button type="button" wire:click="annulerConfirmation" class="btn-secondaire">{{ __('Annuler') }}</button>
+                        <button type="button" wire:click="confirmer" wire:loading.attr="disabled" wire:target="confirmer" class="btn-primaire">
+                            <x-icon name="check" class="h-4 w-4" />
+                            <span wire:loading.remove wire:target="confirmer">{{ __('Importer') }}</span>
+                            <span wire:loading wire:target="confirmer">{{ __('Import en cours…') }}</span>
+                        </button>
+                    </x-slot:pied>
+                </x-popup>
+            @endif
         @elseif ($apercu === [])
             <div class="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                 {{ __('Le fichier ne contient aucune ligne de produit.') }}

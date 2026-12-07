@@ -60,7 +60,16 @@ class InventoryDeleteTest extends TestCase
     {
         $inventaire = $this->inventaire(DocumentStatus::Brouillon);
 
-        Livewire::actingAs($this->gerant)->test(InventoryList::class)->call('supprimer', $inventaire->id);
+        Livewire::actingAs($this->gerant)->test(InventoryList::class)
+            ->call('demanderSuppression', $inventaire->id)
+            ->assertSee(__('Supprimer définitivement'))
+            ->assertSee('2 / 2');
+
+        $this->assertDatabaseHas('inventory_counts', ['id' => $inventaire->id]);
+
+        Livewire::actingAs($this->gerant)->test(InventoryList::class)
+            ->call('demanderSuppression', $inventaire->id)
+            ->call('supprimer');
 
         $this->assertDatabaseMissing('inventory_counts', ['id' => $inventaire->id]);
         $this->assertDatabaseCount('inventory_count_lines', 0);
@@ -72,8 +81,21 @@ class InventoryDeleteTest extends TestCase
         $inventaire = $this->inventaire(DocumentStatus::Valide);
 
         Livewire::actingAs($this->gerant)->test(InventoryList::class)
-            ->call('supprimer', $inventaire->id)
+            ->call('demanderSuppression', $inventaire->id)
             ->assertForbidden();
+
+        $this->assertDatabaseHas('inventory_counts', ['id' => $inventaire->id]);
+    }
+
+    public function test_annuler_ferme_la_fenetre_sans_supprimer(): void
+    {
+        $inventaire = $this->inventaire(DocumentStatus::Brouillon);
+
+        Livewire::actingAs($this->gerant)->test(InventoryList::class)
+            ->call('demanderSuppression', $inventaire->id)
+            ->call('annulerSuppression')
+            ->assertDontSee(__('Supprimer définitivement'))
+            ->call('supprimer');
 
         $this->assertDatabaseHas('inventory_counts', ['id' => $inventaire->id]);
     }
@@ -96,6 +118,8 @@ class InventoryDeleteTest extends TestCase
 
         Livewire::actingAs($this->gerant)->test(InventoryForm::class, ['count' => $inventaire])
             ->assertSee(__('Supprimer le brouillon'))
+            ->call('demanderSuppression')
+            ->assertSee(__('Supprimer définitivement'))
             ->call('supprimer')
             ->assertRedirect(route('inventaires.index'));
 

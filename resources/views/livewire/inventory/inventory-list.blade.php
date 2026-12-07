@@ -130,9 +130,8 @@
                             </td>
                             <td class="px-2 py-3 text-right">
                                 @if ($inventaire->isDraft() && $peutLancer)
-                                    <button wire:click.stop="supprimer({{ $inventaire->id }})" onclick="event.stopPropagation()"
+                                    <button wire:click.stop="demanderSuppression({{ $inventaire->id }})" onclick="event.stopPropagation()"
                                             title="{{ __('Supprimer le brouillon') }}"
-                                            wire:confirm="{{ __('Supprimer définitivement le brouillon :ref ?', ['ref' => $inventaire->reference]) }}"
                                             class="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30">
                                         <x-icon name="trash" class="h-4 w-4" />
                                     </button>
@@ -154,4 +153,8 @@
             <div class="border-t border-slate-200 px-4 py-3 dark:border-slate-800">{{ $inventaires->links() }}</div>
         @endif
     </div>
+
+    @if ($enSuppression)
+        @include('livewire.inventory.partials.popup-suppression', ['inventaire' => $enSuppression, 'fermer' => 'annulerSuppression'])
+    @endif
 </div>

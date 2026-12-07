@@ -29,8 +29,7 @@
             @endif
 
             @if ($count->isDraft() && auth()->user()->canWrite('inventaires'))
-                <button wire:click="supprimer"
-                        wire:confirm="{{ __('Supprimer définitivement ce brouillon d’inventaire ?') }}"
+                <button wire:click="demanderSuppression"
                         class="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-900/30">
                     <x-icon name="trash" class="h-4 w-4" /> {{ __('Supprimer le brouillon') }}
                 </button>
@@ -209,4 +208,11 @@
             <div class="border-t border-slate-200 px-4 py-3 dark:border-slate-800">{{ $lignes->links() }}</div>
         @endif
     </div>
+
+    @if ($confirmationSuppression)
+        @include('livewire.inventory.partials.popup-suppression', [
+            'inventaire' => $count->loadCount(['lines', 'lines as comptees_count' => fn ($q) => $q->whereNotNull('counted_quantity')]),
+            'fermer' => 'annulerSuppression',
+        ])
+    @endif
 </div>
