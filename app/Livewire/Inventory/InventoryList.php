@@ -6,6 +6,7 @@ use App\Enums\DocumentStatus;
 use App\Enums\UserRole;
 use App\Livewire\Concerns\InteractsWithToasts;
 use App\Livewire\Concerns\WithColumnFilters;
+use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\InventoryCount;
 use App\Models\Product;
@@ -86,6 +87,24 @@ class InventoryList extends Component
         $this->panneau = false;
 
         return $this->redirectRoute('inventaires.show', ['count' => $inventaire], navigate: true);
+    }
+
+    /**
+     * Supprime un brouillon. Un brouillon n'a touché à aucun stock : le
+     * retirer n'efface aucune trace comptable. Un inventaire validé, lui,
+     * a ajusté le stock et reste au registre.
+     */
+    public function supprimer(int $id): void
+    {
+        abort_unless(auth()->user()->canWrite('inventaires'), 403);
+
+        $inventaire = InventoryCount::findOrFail($id);
+        abort_unless($inventaire->isDraft(), 403);
+
+        AuditLog::record('inventaire.supprime', auth()->user(), $inventaire, ['reference' => $inventaire->reference]);
+        $inventaire->delete();
+
+        $this->toastSucces(__('Brouillon :ref supprimé.', ['ref' => $inventaire->reference]));
     }
 
     /** Filtres par colonne (entonnoir des en-têtes). */

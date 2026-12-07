@@ -7,6 +7,7 @@ use App\Enums\MovementReason;
 use App\Enums\UserRole;
 use App\Livewire\Concerns\InteractsWithToasts;
 use App\Livewire\Concerns\WithColumnFilters;
+use App\Models\AuditLog;
 use App\Models\InventoryCount;
 use App\Models\InventoryCountLine;
 use App\Services\StockService;
@@ -45,6 +46,18 @@ class InventoryForm extends Component
         abort_unless(auth()->user()->canAccess('inventaires'), 403);
 
         $this->count = $count->load('category');
+    }
+
+    /** Supprime ce brouillon (voir InventoryList::supprimer). */
+    public function supprimer()
+    {
+        abort_unless(auth()->user()->canWrite('inventaires'), 403);
+        abort_unless($this->count->isDraft(), 403);
+
+        AuditLog::record('inventaire.supprime', auth()->user(), $this->count, ['reference' => $this->count->reference]);
+        $this->count->delete();
+
+        return $this->redirectRoute('inventaires.index', navigate: true);
     }
 
     public function updatedRecherche(): void
