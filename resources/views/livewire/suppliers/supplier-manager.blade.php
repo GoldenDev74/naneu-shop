@@ -114,6 +114,7 @@
                         <x-table.th filter="fournisseur">{{ __('Fournisseur') }}</x-table.th>
                         <x-table.th filter="contact">{{ __('Contact') }}</x-table.th>
                         <x-table.th filter="ville">{{ __('Ville') }}</x-table.th>
+                        <x-table.th align="right">{{ __('Produits') }}</x-table.th>
                         <x-table.th align="right">{{ __('Livraisons') }}</x-table.th>
                         <x-table.th align="right">{{ __('Actions') }}</x-table.th>
                     </tr>
@@ -149,6 +150,14 @@
                                 {{ $fournisseur->city ?: '—' }}
                             </td>
 
+                            <td class="px-4 py-3 text-right text-sm tabular-nums">
+                                <a href="{{ route('produits.index', ['fournisseur' => $fournisseur->id]) }}" wire:navigate
+                                   title="{{ __('Voir les produits de ce fournisseur') }}"
+                                   class="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+                                    {{ $fournisseur->products_count }}
+                                </a>
+                            </td>
+
                             <td class="px-4 py-3 text-right text-sm tabular-nums text-slate-600 dark:text-slate-300">
                                 {{ $fournisseur->stock_entries_count }}
                             </td>
@@ -173,7 +182,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-4 py-16 text-center text-sm text-slate-500 dark:text-slate-400">
+                            <td colspan="6" class="px-4 py-16 text-center text-sm text-slate-500 dark:text-slate-400">
                                 <x-empty-state illustration="fournisseurs" :message="__('Aucun fournisseur enregistré.')" />
                             </td>
                         </tr>

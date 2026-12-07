@@ -7,6 +7,7 @@ use App\Livewire\Concerns\InteractsWithToasts;
 use App\Livewire\Concerns\WithColumnFilters;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Supplier;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
@@ -29,6 +30,10 @@ class ProductList extends Component
     public string $categorie = '';
 
     /** tous | rupture | bas | reappro | perissable | inactif */
+    /** Fournisseur habituel (lien « Produits » de la liste des fournisseurs). */
+    #[Url(except: '')]
+    public string $fournisseur = '';
+
     #[Url(except: 'tous')]
     public string $statut = 'tous';
 
@@ -42,7 +47,7 @@ class ProductList extends Component
 
     public function updated(string $propriete): void
     {
-        if (in_array($propriete, ['recherche', 'categorie', 'statut'], true)) {
+        if (in_array($propriete, ['recherche', 'categorie', 'fournisseur', 'statut'], true)) {
             $this->resetPage();
         }
     }
@@ -61,7 +66,7 @@ class ProductList extends Component
 
     public function reinitialiser(): void
     {
-        $this->reset(['recherche', 'categorie', 'statut']);
+        $this->reset(['recherche', 'categorie', 'fournisseur', 'statut']);
         $this->resetPage();
     }
 
@@ -127,6 +132,7 @@ class ProductList extends Component
             ->with(['category:id,name,color', 'unit:id,symbol,allows_decimal'])
             ->when($this->recherche, fn (Builder $q) => $q->search($this->recherche))
             ->when($this->categorie, fn (Builder $q) => $q->whereIn('category_id', Category::find($this->categorie)?->selfAndDescendantIds() ?? [0]))
+            ->when($this->fournisseur, fn (Builder $q) => $q->where('default_supplier_id', (int) $this->fournisseur))
             ->when($this->statut !== 'inactif', fn (Builder $q) => $q->where('is_active', true))
             ->when($this->statut === 'inactif', fn (Builder $q) => $q->where('is_active', false))
             ->when($this->statut === 'rupture', fn (Builder $q) => $q->outOfStock())
@@ -139,6 +145,7 @@ class ProductList extends Component
 
         return view('livewire.products.product-list', [
             'produits'   => $produits,
+            'fournisseurs' => Supplier::query()->orderBy('name')->get(['id', 'name']),
             'categories' => Category::enArbre(Category::query()->active()->get(['id', 'name', 'parent_id'])),
 
             // Liste vide alors que des produits existent : ce sont les filtres

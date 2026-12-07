@@ -167,7 +167,7 @@ class SupplierManager extends Component
             'fournisseurs' => Supplier::query()
                 ->search($this->recherche)
                 ->tap(fn ($q) => $this->appliquerFiltres($q))
-                ->withCount('stockEntries')
+                ->withCount(['stockEntries', 'products'])
                 ->orderBy('name')
                 ->paginate(20),
         ]);

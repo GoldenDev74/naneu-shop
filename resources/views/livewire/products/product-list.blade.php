@@ -42,6 +42,14 @@
                 @endforeach
             </select>
 
+            <select wire:model.live="fournisseur"
+                    class="champ">
+                <option value="">{{ __('Tous les fournisseurs') }}</option>
+                @foreach ($fournisseurs as $f)
+                    <option value="{{ $f->id }}">{{ $f->name }}</option>
+                @endforeach
+            </select>
+
             <select wire:model.live="statut"
                     class="champ">
                 <option value="tous">{{ __('Tous les actifs') }}</option>
@@ -52,7 +60,7 @@
                 <option value="inactif">{{ __('Désactivés') }}</option>
             </select>
 
-            @if ($recherche || $categorie || $statut !== 'tous')
+            @if ($recherche || $categorie || $fournisseur || $statut !== 'tous')
                 <button wire:click="reinitialiser"
                         class="btn-secondaire">
                     {{ __('Réinitialiser') }}
