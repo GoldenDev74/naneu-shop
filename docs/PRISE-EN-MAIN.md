@@ -180,6 +180,24 @@ Coche chaque étape. Si un résultat ne correspond pas à ce qui est attendu, no
 - [ ] Bascule la langue en **EN** : toute l'interface passe en anglais.
 - [ ] Va sur une adresse inexistante (`/nimporte-quoi`). *Attendu :* page 404 aux couleurs de la boutique.
 
+### H. Compléter le catalogue avec Excel — profil `gerant`
+
+Pour démarrer sur une base juste, sans ressaisir les produits un par un.
+
+- [ ] **Inventaires** : supprime les brouillons devenus inutiles (icône corbeille). Un inventaire validé
+      ne se supprime pas.
+- [ ] **Produits → Importer / Excel → Télécharger le modèle.** Remplis au minimum les colonnes vertes
+      *Prix d'achat* et *Fournisseur* (liste de choix), et *Périssable*. Ne touche pas à la *Référence*.
+      Un nouveau produit s'ajoute en bas, Référence vide.
+- [ ] Renvoie le fichier, clique **Analyser**. *Attendu :* un aperçu ligne par ligne (mis à jour, nouveau,
+      inchangé, erreur) ; rien n'est enregistré tant que tu n'as pas confirmé ; les doublons probables
+      sont signalés en orange.
+- [ ] **Confirmer l'import.** *Attendu :* fiches mises à jour ; si la colonne *Quantité reçue* est remplie,
+      un bon d'entrée « stock initial » par fournisseur. Ne réimporte pas le même fichier avec ses quantités.
+- [ ] Lance ensuite l'**inventaire du mois** : les écarts sont valorisés au prix d'achat importé.
+- [ ] **Fournisseurs** : clique sur le nombre de la colonne *Produits*. *Attendu :* la liste des produits
+      de ce fournisseur.
+
 ---
 
 ## 5. Signaler un problème
