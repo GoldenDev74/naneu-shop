@@ -14,6 +14,7 @@ use App\Http\Controllers\ReceiptController;
 use App\Livewire\Pos\Checkout;
 use App\Livewire\Products\BatchList;
 use App\Livewire\Products\ProductForm;
+use App\Livewire\Products\ProductImport;
 use App\Livewire\Products\ProductList;
 use App\Livewire\Reports\ReportCentre;
 use App\Livewire\Settings\SettingsPanel;
@@ -65,6 +66,7 @@ Route::middleware(['auth', 'actif', 'mot-de-passe.actuel'])->group(function () {
     // --- Catalogue ----------------------------------------------------------
     Route::middleware('section:produits')->group(function () {
         Route::get('produits', ProductList::class)->name('produits.index');
+        Route::get('produits/importer', ProductImport::class)->middleware('section:produits,ecriture')->name('produits.import');
         Route::get('produits/modele-excel', CatalogueTemplateController::class)->middleware('section:produits,ecriture')->name('produits.modele');
         Route::get('produits/nouveau', ProductForm::class)->middleware('section:produits,ecriture')->name('produits.create');
         Route::get('produits/{product}/modifier', ProductForm::class)->middleware('section:produits,ecriture')->name('produits.edit');

@@ -14,10 +14,15 @@
         </div>
 
         @can('create', App\Models\Product::class)
+            <div class="flex flex-wrap gap-2">
+            <a href="{{ route('produits.import') }}" wire:navigate class="btn-secondaire">
+                <x-icon name="file-spreadsheet" class="h-4 w-4" /> {{ __('Importer / Excel') }}
+            </a>
             <a href="{{ route('produits.create') }}" wire:navigate
                class="btn-primaire">
                 <x-icon name="plus" class="h-4 w-4" /> {{ __('Nouveau produit') }}
             </a>
+            </div>
         @endcan
     </div>
 
