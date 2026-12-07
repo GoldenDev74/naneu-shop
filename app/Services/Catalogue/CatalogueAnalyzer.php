@@ -23,14 +23,22 @@ class CatalogueAnalyzer
     /** @var Collection<int, Product> par sku */
     private Collection $produits;
 
+    /** @var Collection<int, Product> */
+    private Collection $produitsSupprimes;
+
     /** @var array<string, int> nom normalisé → id */
     private array $categories;
 
     /** @var array<string, int> nom normalisé → id */
     private array $fournisseurs;
 
-    public function analyze(string $path): CatalogueAnalysis
+    /** Gérance : peut fixer un prix de vente (même règle que la fiche produit). */
+    private bool $peutFixerPrix = true;
+
+    public function analyze(string $path, bool $canSetPrices = true): CatalogueAnalysis
     {
+        $this->peutFixerPrix = $canSetPrices;
+
         try {
             $lecteur = IOFactory::createReader('Xlsx')->setReadDataOnly(true);
             $classeur = $lecteur->load($path);
@@ -39,11 +47,20 @@ class CatalogueAnalyzer
         }
 
         $feuille = $classeur->getSheetByName(C::SHEET_PRODUCTS) ?? $classeur->getSheet(0);
-        $cellules = $feuille->toArray(null, true, false, false);
+
+        try {
+            $cellules = $feuille->toArray(null, true, false, false);
+        } catch (Throwable) {
+            return CatalogueAnalysis::failed(__('Une formule du fichier ne peut pas être calculée : remplacez les formules par leurs valeurs (copier, puis collage spécial « valeurs ») et réessayez.'));
+        }
 
         $entetes = array_map(fn ($v) => trim((string) $v), array_slice($cellules[0] ?? [], 0, count(C::HEADERS)));
         if ($entetes !== C::HEADERS) {
             return CatalogueAnalysis::failed(__('Ce fichier n\'est pas le modèle du catalogue : téléchargez le modèle depuis cet écran et remplissez-le.'));
+        }
+
+        if (($cellule = $this->celluleEnErreur($cellules)) !== null) {
+            return CatalogueAnalysis::failed(__('La cellule :cellule contient une formule en erreur (:valeur) : corrigez-la ou remplacez-la par sa valeur, puis réessayez.', $cellule));
         }
 
         $this->charger();
@@ -52,7 +69,7 @@ class CatalogueAnalyzer
         foreach (array_slice($cellules, 1, null, true) as $index => $cellulesLigne) {
             $valeurs = array_pad(array_slice($cellulesLigne, 0, count(C::HEADERS)), count(C::HEADERS), null);
 
-            if ($this->estVide($valeurs)) {
+            if ($this->estVide($valeurs) || $this->seulementRecopie($valeurs)) {
                 continue;
             }
 
@@ -61,10 +78,11 @@ class CatalogueAnalyzer
 
         $codesDuFichier = $this->compterCodes($lignes);
         $nomsDuFichier = [];
+        $referencesVues = [];
 
         $rows = [];
         foreach ($lignes as $numero => $valeurs) {
-            $rows[] = $this->ligne($numero, $valeurs, $codesDuFichier, $nomsDuFichier);
+            $rows[] = $this->ligne($numero, $valeurs, $codesDuFichier, $nomsDuFichier, $referencesVues);
         }
 
         return new CatalogueAnalysis($rows);
@@ -73,16 +91,37 @@ class CatalogueAnalyzer
     private function charger(): void
     {
         $this->produits = Product::query()->get()->keyBy('sku');
-        $this->categories = Category::query()->pluck('id', 'name')->mapWithKeys(fn ($id, $nom) => [self::normaliser($nom) => $id])->all();
-        $this->fournisseurs = Supplier::query()->pluck('id', 'name')->mapWithKeys(fn ($id, $nom) => [self::normaliser($nom) => $id])->all();
+        // Les produits supprimés gardent leur code-barres (index UNIQUE) : on les connaît pour le contrôle.
+        $this->produitsSupprimes = Product::onlyTrashed()->whereNotNull('barcode')->get(['id', 'name', 'barcode']);
+        $this->categories = $this->parNom(Category::withTrashed()->orderByRaw('deleted_at is null')->get(['id', 'name']));
+        $this->fournisseurs = $this->parNom(Supplier::withTrashed()->orderByRaw('deleted_at is null')->get(['id', 'name']));
+    }
+
+    /**
+     * Nom normalisé → id. Les enregistrements supprimés sont lus en premier
+     * puis écrasés par les actifs du même nom : un produit encore rangé dans
+     * une catégorie supprimée ne bloque pas l'import, mais un nom actif gagne.
+     *
+     * @param  Collection<int, \Illuminate\Database\Eloquent\Model>  $modeles
+     * @return array<string, int>
+     */
+    private function parNom(Collection $modeles): array
+    {
+        $index = [];
+        foreach ($modeles as $modele) {
+            $index[self::normaliser($modele->name)] = $modele->id;
+        }
+
+        return $index;
     }
 
     /**
      * @param  list<mixed>  $v
      * @param  array<string, int>  $codesDuFichier
      * @param  array<string, int>  $nomsDuFichier  nom normalisé → ligne, rempli au fil de l'eau
+     * @param  array<string, int>  $referencesVues  référence → première ligne
      */
-    private function ligne(int $numero, array $v, array $codesDuFichier, array &$nomsDuFichier): CatalogueRow
+    private function ligne(int $numero, array $v, array $codesDuFichier, array &$nomsDuFichier, array &$referencesVues): CatalogueRow
     {
         $erreurs = [];
         $avertissements = [];
@@ -93,7 +132,11 @@ class CatalogueAnalyzer
             $produit = $this->produits->get($reference);
             if (! $produit) {
                 $erreurs[] = __('Référence :ref inconnue.', ['ref' => $reference]);
+            } elseif (isset($referencesVues[$reference])) {
+                $erreurs[] = __('Référence :ref déjà utilisée ligne :ligne : laissez la Référence vide pour un nouveau produit.', ['ref' => $reference, 'ligne' => $referencesVues[$reference]]);
+                $produit = null;
             }
+            $referencesVues[$reference] ??= $numero;
         }
 
         $nom = $this->texte($v[C::NOM]);
@@ -111,7 +154,8 @@ class CatalogueAnalyzer
 
         $codeBarres = $this->codeBarres($v[C::CODE_BARRES]);
         if ($codeBarres !== null) {
-            $proprietaire = $this->produits->first(fn (Product $p) => $p->barcode === $codeBarres && ! $p->is($produit));
+            $proprietaire = $this->produits->first(fn (Product $p) => $p->barcode === $codeBarres && ! $p->is($produit))
+                ?? $this->produitsSupprimes->firstWhere('barcode', $codeBarres);
             if ($proprietaire) {
                 $erreurs[] = __('Code-barres :code déjà utilisé par « :nom ».', ['code' => $codeBarres, 'nom' => $proprietaire->name]);
             } elseif (($codesDuFichier[$codeBarres] ?? 0) > 1) {
@@ -120,7 +164,14 @@ class CatalogueAnalyzer
         }
 
         $prixVente = $this->montant($v[C::PRIX_VENTE]);
-        if ($prixVente === null || $prixVente <= 0) {
+        if (! $this->peutFixerPrix) {
+            // Comme sur la fiche produit : hors gérance, le prix de vente n'est
+            // ni lu ni écrit ; un nouveau produit attend donc la gérance.
+            $prixVente = $produit?->sale_price;
+            if ($produit === null && $reference === null) {
+                $erreurs[] = __('Seule la gérance peut créer un produit (prix de vente).');
+            }
+        } elseif ($prixVente === null || $prixVente <= 0) {
             $erreurs[] = __('Prix de vente obligatoire et supérieur à 0.');
         }
 
@@ -256,6 +307,43 @@ class CatalogueAnalyzer
         }
 
         return true;
+    }
+
+    /**
+     * Ligne sans référence, nom, prix ni quantité : seules des colonnes à liste
+     * (fournisseur, périssable…) ont été recopiées vers le bas sous les produits.
+     *
+     * @param  list<mixed>  $v
+     */
+    private function seulementRecopie(array $v): bool
+    {
+        foreach ([C::REF, C::NOM, C::CODE_BARRES, C::PRIX_VENTE, C::PRIX_ACHAT, C::QUANTITE] as $colonne) {
+            if ($this->texte($v[$colonne]) !== null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Première cellule contenant une erreur Excel (#NAME?, #REF!…), souvent
+     * une formule recopiée depuis un autre classeur.
+     *
+     * @param  list<list<mixed>>  $cellules
+     * @return array{cellule: string, valeur: string}|null
+     */
+    private function celluleEnErreur(array $cellules): ?array
+    {
+        foreach ($cellules as $i => $ligne) {
+            foreach (array_slice($ligne, 0, count(C::HEADERS)) as $j => $valeur) {
+                if (is_string($valeur) && preg_match('/^#(NAME\?|REF!|VALUE!|DIV\/0!|N\/A|NUM!|NULL!|CALC!|SPILL!)$/', $valeur)) {
+                    return ['cellule' => C::letter($j).($i + 1), 'valeur' => $valeur];
+                }
+            }
+        }
+
+        return null;
     }
 
     /** Minuscules, sans accents, espaces réduits : « Riz  JASMIN » = « riz jasmin ». */

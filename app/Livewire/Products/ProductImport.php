@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Products;
 
+use App\Enums\UserRole;
 use App\Livewire\Concerns\InteractsWithToasts;
 use App\Services\Catalogue\CatalogueAnalysis;
 use App\Services\Catalogue\CatalogueAnalyzer;
@@ -129,7 +130,7 @@ class ProductImport extends Component
         try {
             file_put_contents($chemin, $this->fichier->get());
 
-            return $analyseur->analyze($chemin);
+            return $analyseur->analyze($chemin, canSetPrices: auth()->user()->hasAtLeast(UserRole::Gerant));
         } finally {
             @unlink($chemin);
         }

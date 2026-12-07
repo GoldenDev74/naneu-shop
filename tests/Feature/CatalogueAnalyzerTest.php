@@ -257,4 +257,72 @@ class CatalogueAnalyzerTest extends TestCase
         $this->assertNotNull($analyse->fileError);
         $this->assertSame([], $analyse->rows);
     }
+
+    public function test_reference_en_double_est_une_erreur(): void
+    {
+        $analyse = $this->analyser(fn (Worksheet $f) => $f->fromArray([$this->riz->sku, 'Riz jasmin GM', 'Alimentaires', '', 1500], null, 'A4'));
+
+        $this->assertSame(CatalogueRow::ERREUR, $this->rangee($analyse, 4)->status);
+        $this->assertContains('Référence '.$this->riz->sku.' déjà utilisée ligne 3 : laissez la Référence vide pour un nouveau produit.', $this->rangee($analyse, 4)->errors);
+    }
+
+    public function test_sans_droit_prix_le_prix_de_vente_est_ignore_et_un_nouveau_produit_refuse(): void
+    {
+        $l = $this->ligne($this->riz);
+        $classeur = app(CatalogueTemplate::class)->build();
+        $f = $classeur->getSheetByName(C::SHEET_PRODUCTS);
+        $f->setCellValue($this->cellule(C::PRIX_VENTE, $l), 9999);
+        $f->fromArray(['', 'Couscous', 'Alimentaires', '', 900], null, 'A4');
+        $chemin = tempnam(sys_get_temp_dir(), 'cat').'.xlsx';
+        (new Xlsx($classeur))->save($chemin);
+
+        $analyse = app(CatalogueAnalyzer::class)->analyze($chemin, canSetPrices: false);
+
+        $this->assertSame(1000, $this->rangee($analyse, $l)->values['sale_price']);
+        $this->assertSame(CatalogueRow::INCHANGE, $this->rangee($analyse, $l)->status);
+        $this->assertContains('Seule la gérance peut créer un produit (prix de vente).', $this->rangee($analyse, 4)->errors);
+    }
+
+    public function test_formule_illisible_donne_un_message(): void
+    {
+        $l = $this->ligne($this->riz);
+        $analyse = $this->analyser(fn (Worksheet $f) => $f->setCellValue($this->cellule(C::PRIX_ACHAT, $l), '=FONCTIONINEXISTANTE(A1)'));
+
+        $this->assertNotNull($analyse->fileError);
+    }
+
+    public function test_code_barres_d_un_produit_supprime(): void
+    {
+        $ancien = $this->produit('Ancien thé', Category::first(), ['barcode' => '6333333333333']);
+        $ancien->delete();
+
+        $analyse = $this->analyser(fn (Worksheet $f) => $f->setCellValue($this->cellule(C::CODE_BARRES, $this->ligne($this->riz)), '6333333333333'));
+
+        $this->assertContains('Code-barres 6333333333333 déjà utilisé par « Ancien thé ».', $this->rangee($analyse, $this->ligne($this->riz))->errors);
+    }
+
+    public function test_cellules_recopiees_vers_le_bas_ignorees(): void
+    {
+        $analyse = $this->analyser(function (Worksheet $f) {
+            foreach (range(4, 30) as $ligne) {
+                $f->setCellValue('I'.$ligne, 'Non');
+                $f->setCellValue('G'.$ligne, 'SanGel LBV');
+            }
+            $f->fromArray(['', '', '', '', '', 500, '', '', '', 10], null, 'A31');
+        });
+
+        $this->assertCount(3, $analyse->rows, 'Seule la ligne 31 (prix et quantité sans nom) doit rester, en erreur.');
+        $this->assertSame(CatalogueRow::ERREUR, $this->rangee($analyse, 31)->status);
+    }
+
+    public function test_categorie_supprimee_ne_bloque_pas(): void
+    {
+        $vieille = Category::create(['name' => 'Vieux rayon', 'is_active' => true]);
+        $produit = $this->produit('Produit du vieux rayon', $vieille);
+        $vieille->delete();
+
+        $analyse = $this->analyser(fn () => null);
+
+        $this->assertFalse($analyse->hasErrors(), json_encode(array_map(fn ($r) => $r->errors, $analyse->rows)));
+    }
 }

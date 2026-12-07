@@ -26,7 +26,8 @@ class CatalogueTemplate
         CatalogueColumns::QUANTITE, CatalogueColumns::PEREMPTION,
     ];
 
-    public function build(): Spreadsheet
+    /** @param  bool  $withSalePrices  false hors gérance : la colonne Prix de vente reste vide (ignorée à l'import). */
+    public function build(bool $withSalePrices = true): Spreadsheet
     {
         $classeur = new Spreadsheet();
         $classeur->getProperties()->setTitle('Catalogue '.config('naneu.shop.name', 'Naneu Shop'))->setCreator('Naneu Shop');
@@ -35,7 +36,7 @@ class CatalogueTemplate
         $fournisseurs = Supplier::query()->active()->orderBy('name')->pluck('name')->all();
 
         $listes = $this->feuilleListes($classeur, $fournisseurs);
-        $derniere = $this->remplirProduits($produits);
+        $derniere = $this->remplirProduits($produits, $withSalePrices);
         $this->mettreEnForme($produits, $derniere, count($fournisseurs));
         $this->feuilleModeEmploi($classeur);
 
@@ -46,7 +47,7 @@ class CatalogueTemplate
     }
 
     /** @return int numéro de la dernière ligne de produit */
-    private function remplirProduits(Worksheet $feuille): int
+    private function remplirProduits(Worksheet $feuille, bool $avecPrixVente): int
     {
         $feuille->fromArray(CatalogueColumns::HEADERS, null, 'A1');
 
@@ -63,7 +64,7 @@ class CatalogueTemplate
                 $p->name,
                 $p->nom_categorie,
                 $p->barcode,
-                $p->sale_price,
+                $avecPrixVente ? $p->sale_price : null,
                 $p->last_purchase_price ?: null,
                 $p->defaultSupplier?->name,
                 (float) $p->alert_quantity,

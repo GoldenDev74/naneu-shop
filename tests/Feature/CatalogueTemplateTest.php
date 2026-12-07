@@ -80,6 +80,13 @@ class CatalogueTemplateTest extends TestCase
         $this->assertSame('Non', $this->feuille()->getCell('I2')->getValue());
     }
 
+    public function test_hors_gerance_le_prix_de_vente_est_vide(): void
+    {
+        $feuille = app(CatalogueTemplate::class)->build(withSalePrices: false)->getSheetByName('Produits');
+
+        $this->assertNull($feuille->getCell('E2')->getValue());
+    }
+
     public function test_listes_de_choix(): void
     {
         $classeur = app(CatalogueTemplate::class)->build();
